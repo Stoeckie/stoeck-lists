@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import datetime as dt
 import threading
+import uuid
 from collections import Counter
 from dataclasses import dataclass
 
@@ -96,15 +97,20 @@ class TaskLists:
     def open_tasks(self, col: str) -> list[Task]:
         return [t for t in self.tasks(col) if t.open]
 
-    def add(self, col: str, title: str) -> Task:
+    def add(self, col: str, title: str) -> Task | None:
+        """Adds an open task; the new one, or None if it is not listed right after the upload."""
+        uid = str(uuid.uuid4())
+
         def run():
             tasks = self.tasks(col)
+            done = next((t for t in tasks if t.view.uid == uid), None)
+            if done is not None:  # a retry after an upload whose answer got lost: do not add it twice
+                return done
             orders = [t.view.sort_order for t in tasks if t.open and t.view.sort_order is not None]
-            uid, content = vtodo.new_vtodo(title, self._now(), max(orders) + 1 if orders else None)
+            _, content = vtodo.new_vtodo(title, self._now(), max(orders) + 1 if orders else None, uid=uid)
             pending = self.store.new_item(col, {"name": uid, "mtime": now_ms()}, content, vtodo.refold)
             self.store.commit(col, [pending])
-            self._sync(col)
-            return next(t for t in self.tasks(col) if t.item_uid == pending.uid)
+            return next((t for t in self.tasks(col) if t.item_uid == pending.uid), None)
         return self._retry(run)
 
     def complete(self, col: str, task: Task) -> None:

@@ -304,6 +304,19 @@ class SkillTest(unittest.TestCase):
         self.assertEqual(logins, [1])
         self.assertEqual(self.titles(self.lidl).count("Eieren"), 1)
 
+    def test_lost_answer_of_an_upload_does_not_add_twice(self):
+        """The upload went through but its answer got lost: the retry (after logging in again) adds nothing."""
+        orig = self.store.commit
+
+        def commit_then_fail(col, pending):
+            orig(col, pending)
+            self.store.commit = orig
+            raise ConnectionError("connection reset")
+        self.store.commit = commit_then_fail
+        r = self.skill.handle(intent("AddItem", "eieren", "lidl"))
+        self.assertEqual(speech(r), "Added Eieren to Boodschappen Lidl.")
+        self.assertEqual(self.titles(self.lidl).count("Eieren"), 1)
+
     def test_only_changes_are_fetched(self):
         self.skill.handle(intent("ReadList", lst="lidl"))
         items = []
