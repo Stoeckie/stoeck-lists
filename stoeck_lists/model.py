@@ -110,6 +110,11 @@ def list_values(lists: list[ListEntry]) -> list[dict]:
     return out
 
 
+# Alexa refuses an empty custom slot type; a fresh account with no tasks gets these.
+SEED_ITEMS_EN = [("milk", 0), ("bread", 0), ("cheese", 0)]
+SEED_ITEMS_NL = [("melk", 0), ("brood", 0), ("kaas", 0)]
+
+
 def item_values(vocabulary: list[tuple[str, int]], item_synonyms: dict[str, str], limit: int = MAX_ITEMS,
                 english: bool = True) -> list[dict]:
     """The LIST_ITEM values; [english]: with the English grocery words as synonyms (not for nl-NL)."""
@@ -151,7 +156,9 @@ def interaction_model(lists: list[ListEntry], vocabulary: list[tuple[str, int]],
         "intents": intents,
         "types": [{"name": "LIST_NAME", "values": list_values(lists)},
                   {"name": "LIST_ITEM", "values": item_values(vocabulary, item_synonyms, limit,
-                                                              english=not locale.startswith("nl"))}],
+                                                              english=not locale.startswith("nl"))
+                   or item_values(SEED_ITEMS_NL if locale.startswith("nl") else SEED_ITEMS_EN, {}, limit,
+                                  english=False)}],
     }}}
 
 
@@ -174,6 +181,9 @@ def check(model: dict, locale: str) -> list[str]:
     lang = "nl" if locale.startswith("nl") else "en"
     lm = model["interactionModel"]["languageModel"]
     out: list[str] = []
+    for t in lm.get("types", []):
+        if not t.get("values"):
+            out.append(f"slot type {t['name']} is empty")
     inv = lm["invocationName"]
     words = inv.split()
     if not re.fullmatch(r"[a-z][a-z' ]*[a-z]", inv) or "  " in inv:
