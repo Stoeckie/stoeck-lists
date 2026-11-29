@@ -1,0 +1,15 @@
+{
+  "_comment": "data/config.json. Unknown keys are refused (keys starting with _ are comments).",
+  "server": "https://tasks.stoeckel.nu/",
+  "username": "home.stoeckel",
+  "password_file": "/data/etesync.password",
+  "skill_id": "amzn1.ask.skill.00000000-0000-0000-0000-000000000000",
+  "allowed_users": [],
+  "listen": "127.0.0.1:8791",
+  "ca_file": "",
+  "item_synonyms": {
+    "hug a slack": "Hagelslag"
+  },
+  "max_vocabulary": 9000,
+  "read_max": 20
+}
