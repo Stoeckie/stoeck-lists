@@ -12,14 +12,14 @@ SKILL = "amzn1.ask.skill.test-0000"
 URL = "https://s3.amazonaws.com/echo.api/echo-api-cert-99.pem"
 
 
-def envelope(skill=SKILL, when=None, session_skill=None):
+def envelope(skill=SKILL, when=None, session_skill=None, locale="en-GB"):
     stamp = (when or certs.NOW).strftime("%Y-%m-%dT%H:%M:%SZ")
     env = {"version": "1.0",
            "session": {"new": True, "sessionId": "s", "application": {"applicationId": session_skill or skill},
                        "user": {"userId": "amzn1.ask.account.TEST"}},
            "context": {"System": {"application": {"applicationId": skill},
                                   "user": {"userId": "amzn1.ask.account.TEST"}}},
-           "request": {"type": "LaunchRequest", "requestId": "r", "timestamp": stamp, "locale": "en-GB"}}
+           "request": {"type": "LaunchRequest", "requestId": "r", "timestamp": stamp, "locale": locale}}
     return json.dumps(env).encode()
 
 
@@ -144,6 +144,17 @@ class VerifierTest(unittest.TestCase):
         body = envelope(when=certs.NOW + dt.timedelta(seconds=200))
         with self.assertRaisesRegex(VerificationError, "timestamp"):
             self.verifier().verify(self.headers(body), body)
+
+    def test_application_id_is_checked_alike_for_every_locale(self):
+        # one skill, three locales: the same skill id, and no locale gets a looser check
+        for locale in ("en-GB", "en-US", "nl-NL"):
+            body = envelope(locale=locale)
+            env = self.verifier().verify(self.headers(body), body)
+            self.assertEqual(env["request"]["locale"], locale)
+            for bad in (envelope(skill="amzn1.ask.skill.other", locale=locale),
+                        envelope(session_skill="amzn1.ask.skill.other", locale=locale)):
+                with self.assertRaisesRegex(VerificationError, "application id", msg=locale):
+                    self.verifier().verify(self.headers(bad), bad)
 
     def test_wrong_application_id(self):
         body = envelope(skill="amzn1.ask.skill.someone-else")

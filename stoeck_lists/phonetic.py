@@ -1,6 +1,6 @@
 """Sound keys for matching what the English speech recognizer wrote down against Dutch words.
 
-Alexa only has English models here, so "hagelslag" comes back as "hug a slack" and "kaas" as "cause". Both sides are
+On English Echos (en-GB/en-US) "hagelslag" comes back as "hug a slack" and "kaas" as "cause". Both sides are
 turned into the same small set of sounds, each with the spelling rules of its own language:
 
     Dutch    g, ch -> X (the guttural "gh")   oe -> U ("oo")   ij, ei -> AI ("ay"/"eye")   ui -> UI   eu -> EU

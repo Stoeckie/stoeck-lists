@@ -64,6 +64,85 @@ class ModelTest(unittest.TestCase):
         self.assertEqual(len(spoken), len(set(spoken)))
         self.assertLess(len(types["LIST_ITEM"]), 10000)
 
+    def test_all_locales_follow_alexas_rules(self):
+        for locale in ("en-GB", "en-US", "nl-NL"):
+            m = model.interaction_model(self.lists, self.vocab, {"hug a slack": "Hagelslag"}, locale=locale)
+            self.assertEqual(model.check(m, locale), [], locale)
+            json.loads(json.dumps(m, ensure_ascii=False))  # plain JSON
+            lm = m["interactionModel"]["languageModel"]
+            self.assertEqual({i["name"] for i in lm["intents"]},
+                             set(model.BUILT_IN) | {"AddItem", "CheckItem", "ReadList", "ListOnly", "ItemOnly"})
+            self.assertEqual([t["name"] for t in lm["types"]], ["LIST_NAME", "LIST_ITEM"])
+
+    def test_dutch_model(self):
+        m = model.interaction_model(self.lists, self.vocab, {"hug a slack": "Hagelslag"}, locale="nl-NL")
+        lm = m["interactionModel"]["languageModel"]
+        self.assertEqual(lm["invocationName"], "onze lijsten")
+        intents = {i["name"]: i for i in lm["intents"]}
+        for name, wants in {
+            "AddItem": ["zet {Item} op {List}", "zet {Item} op de {List} lijst", "voeg {Item} toe aan {List}",
+                        "{Item} op {List}"],
+            "CheckItem": ["vink {Item} af op {List}", "{Item} is gekocht", "haal {Item} van {List}",
+                          "streep {Item} af"],
+            "ReadList": ["wat staat er op {List}", "lees {List} voor"],
+        }.items():
+            for want in wants:
+                self.assertIn(want, intents[name]["samples"])
+        self.assertEqual([s["type"] for s in intents["AddItem"]["slots"]], ["LIST_ITEM", "LIST_NAME"])
+        types = {t["name"]: t["values"] for t in lm["types"]}
+        items = {v["name"]["value"]: v for v in types["LIST_ITEM"]}
+        self.assertNotIn("cheese", items["Kaas"]["name"].get("synonyms", []))  # no English words for nl-NL
+        self.assertIn("hug a slack", items["Hagelslag"]["name"]["synonyms"])  # the configured ones stay
+        lidl = types["LIST_NAME"][0]["name"]["synonyms"]
+        for want in ("lidl", "de lidl", "lidl lijst"):
+            self.assertIn(want, lidl)
+        en = model.interaction_model(self.lists, self.vocab, {}, locale="en-GB")["interactionModel"]["languageModel"]
+        self.assertEqual(en["types"][0], lm["types"][0])  # the same list ids and names
+
+    def test_dutch_list_synonyms(self):
+        for name, wants in {
+            "Boodschappen Lidl": ["lidl"], "Boodschappen AH": ["appie", "albert heijn", "ah"], "Markt": ["markt"],
+            "Overig": ["overig"], "Menu": ["menu"], "Toedoe samen": ["toedoe samen"], "3D print": ["3d print"],
+            "Inpaklijst DJ": ["inpaklijst dj"], "David inpak": ["david inpak"],
+            "Vertrek checklist": ["vertrek checklist"], "NS vertraging": ["ns vertraging"],
+        }.items():
+            syns = config.default_synonyms(name)
+            for want in wants:
+                self.assertIn(want, syns, name)
+        # the English spoken names are still there for lists named in English
+        self.assertIn("packing list dj", config.default_synonyms("Inpaklijst DJ"))
+        self.assertIn("david packing", config.default_synonyms("David inpak"))
+
+    def test_check_finds_broken_models(self):
+        good = model.interaction_model(self.lists, self.vocab, {}, locale="nl-NL")
+
+        def broken(change, locale="nl-NL"):
+            m = json.loads(json.dumps(good))
+            change(m["interactionModel"]["languageModel"])
+            return " | ".join(model.check(m, locale))
+
+        def intent_named(lm, name):
+            return next(i for i in lm["intents"] if i["name"] == name)
+
+        self.assertIn("one word", broken(lambda lm: lm.update(invocationName="gezinslijsten")))
+        self.assertIn("lower case", broken(lambda lm: lm.update(invocationName="Onze Lijsten")))
+        self.assertIn("article", broken(lambda lm: lm.update(invocationName="de lijsten")))
+        self.assertIn("launch phrase", broken(lambda lm: lm.update(invocationName="open de lijsten")))
+        self.assertIn("wake word", broken(lambda lm: lm.update(invocationName="alexa lijsten")))
+        self.assertIn("also in AddItem",
+                      broken(lambda lm: intent_named(lm, "CheckItem")["samples"].append("Zet {Item} op {List}")))
+        self.assertIn("next to each other",
+                      broken(lambda lm: intent_named(lm, "AddItem")["samples"].append("zet {Item} {List}")))
+        self.assertIn("punctuation",
+                      broken(lambda lm: intent_named(lm, "AddItem")["samples"].append("zet {Item} op 2 {List}?")))
+        self.assertIn("undeclared slot",
+                      broken(lambda lm: intent_named(lm, "ReadList")["samples"].append("lees {Item} voor")))
+        self.assertIn("invocation name",
+                      broken(lambda lm: intent_named(lm, "ReadList")["samples"].append("vraag onze lijsten {List}")))
+        self.assertIn("leads to two values", broken(lambda lm: lm["types"][1]["values"][1]["name"].setdefault(
+            "synonyms", []).append(lm["types"][1]["values"][0]["name"]["value"].lower())))
+        self.assertIn("not defined", broken(lambda lm: lm["types"].pop()))
+
     def test_limit(self):
         many = [(f"Ding {i}", 1) for i in range(20000)]
         values = model.item_values(many, {}, 9000)
@@ -104,11 +183,13 @@ class CliTest(unittest.TestCase):
                          [("Melk", 2), ("Hagelslag", 1), ("Pindakaas", 1)])
         code, out = self.run_cli("make-model")
         self.assertEqual(code, 0, out)
-        for locale in ("en-GB", "en-US"):
+        for locale, invocation in (("en-GB", "family lists"), ("en-US", "family lists"), ("nl-NL", "onze lijsten")):
             with open(os.path.join(self.data, "model", f"{locale}.json")) as f:
                 m = json.load(f)
-            self.assertEqual(m["interactionModel"]["languageModel"]["invocationName"], "family lists")
+            self.assertEqual(m["interactionModel"]["languageModel"]["invocationName"], invocation)
+            self.assertEqual(model.check(m, locale), [])
         self.assertIn("LIST_ITEM 3 values", out)
+        self.assertNotIn("warning", out)
         code, out = self.run_cli("test-utterance", "hug and slug", "lidl")
         self.assertEqual(code, 0)
         self.assertIn("list 'lidl': Boodschappen Lidl", out)
@@ -117,6 +198,10 @@ class CliTest(unittest.TestCase):
         self.assertIn("add  'pinda casa': 'Pindakaas'", out)
         self.assertIn("Pindakaas is already open on Boodschappen AH", out)
         self.assertIn("check 'pinda casa' against the 1 open tasks: 'Pindakaas'", out)
+        code, out = self.run_cli("test-utterance", "pindakas", "appie", "--locale", "nl-NL")
+        self.assertIn("add  'pindakas': 'Pindakaas'", out)
+        code, out = self.run_cli("test-utterance", "hug and slug", "lidl", "--locale", "nl-NL")
+        self.assertIn("no clear match", out)  # English sound rules are off for Dutch
         code, out = self.run_cli("test-utterance", "melk", "nowhere")
         self.assertEqual(code, 1)
         self.assertIn("NOT FOUND", out)

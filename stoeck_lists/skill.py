@@ -13,9 +13,75 @@ from .matching import UNSURE, Matcher, clean
 
 log = logging.getLogger("stoeck_lists")
 
-HELP = ("You can say: add hagelslag to Lidl, check off melk on Appie, or: what is on Lidl. "
-        "What would you like to do?")
-EXAMPLE_LISTS = "For example Lidl or Appie."
+# The answers per language: "en" for en-GB/en-US, "nl" for nl-NL (the request's locale decides).
+TEXTS = {
+    "en": {
+        "help": "You can say: add hagelslag to Lidl, check off melk on Appie, or: what is on Lidl. "
+                "What would you like to do?",
+        "launch": "Family lists. ",
+        "not_allowed": "Sorry, this skill is not set up for your account.",
+        "cannot": "Sorry, I can't do that.",
+        "error": "Sorry, I could not reach the lists right now. Please try again later.",
+        "not_understood": "Sorry, I didn't get that. ",
+        "bye": "Okay.",
+        "which_list": "Which list?",
+        "which_list_reprompt": "Which list? For example Lidl or Appie.",
+        "unknown_list": "I don't know the list {raw}. ",
+        "what_add": "What should I add to {list}?",
+        "what_add_reprompt": "What should I add?",
+        "already": "{item} is already on {list}.",
+        "unsure": "I'm not sure what {raw} is, so I added it with a question mark to {list}. Please fix it in the "
+                  "app.",
+        "unsure_card": "Added {item} to {list}",
+        "added": "Added {item} to {list}.",
+        "what_check": "What should I check off on {list}?",
+        "what_check_reprompt": "What should I check off?",
+        "empty": "{list} is empty.",
+        "not_found": "I could not find {item} on {list}.",
+        "recurring": "{item} repeats. Please check it off in the app.",
+        "checked": "Checked off {item} on {list}.",
+        "read_one": "{list} has 1 item: ",
+        "read_many": "{list} has {n} items: ",
+        "read_more": ", and {more} more.",
+        "and": " and ",
+        "card_title": "Family lists",
+    },
+    "nl": {
+        "help": "Je kunt zeggen: zet hagelslag op Lidl, vink melk af op Appie, of: wat staat er op Lidl. "
+                "Wat wil je doen?",
+        "launch": "Onze lijsten. ",
+        "not_allowed": "Sorry, deze skill is niet ingesteld voor jouw account.",
+        "cannot": "Sorry, dat kan ik niet.",
+        "error": "Sorry, ik kan de lijsten nu niet bereiken. Probeer het later nog eens.",
+        "not_understood": "Sorry, dat heb ik niet begrepen. ",
+        "bye": "Oké, tot ziens.",
+        "which_list": "Welke lijst?",
+        "which_list_reprompt": "Welke lijst? Bijvoorbeeld Lidl of Appie.",
+        "unknown_list": "Ik ken de lijst {raw} niet. ",
+        "what_add": "Wat moet ik op {list} zetten?",
+        "what_add_reprompt": "Wat moet ik erop zetten?",
+        "already": "{item} stond al op {list}.",
+        "unsure": "Ik weet niet zeker wat je bedoelt, ik heb '{item}' op {list} gezet.",
+        "unsure_card": "'{item}' op {list} gezet. Pas het aan in de app.",
+        "added": "{item} staat op {list}.",
+        "what_check": "Wat moet ik afvinken op {list}?",
+        "what_check_reprompt": "Wat moet ik afvinken?",
+        "empty": "{list} is leeg.",
+        "not_found": "Ik kan {item} niet vinden op {list}.",
+        "recurring": "{item} herhaalt zich. Vink het af in de app.",
+        "checked": "{item} is afgevinkt op {list}.",
+        "read_one": "Op {list} staat 1 ding: ",
+        "read_many": "Op {list} staan {n} dingen: ",
+        "read_more": ", en nog {more}.",
+        "and": " en ",
+        "card_title": "Onze lijsten",
+    },
+}
+
+
+def language(locale: str | None) -> str:
+    """"nl" for a Dutch locale (nl-NL, nl-BE), else "en"."""
+    return "nl" if (locale or "").lower().startswith("nl") else "en"
 
 
 def _slot(intent: dict, name: str) -> dict | None:
@@ -38,10 +104,10 @@ def _resolved(slot: dict | None) -> tuple[str | None, str | None]:
     return None, None
 
 
-def _join(names: list[str]) -> str:
+def _join(names: list[str], word: str = " and ") -> str:
     if len(names) <= 1:
         return "".join(names)
-    return ", ".join(names[:-1]) + " and " + names[-1]
+    return ", ".join(names[:-1]) + word + names[-1]
 
 
 def _capital(text: str) -> str:
@@ -57,6 +123,7 @@ class Skill:
         self.allowed_users = set(allowed_users or [])
         self.read_max = read_max
         self._now = now or (lambda: dt.datetime.now(dt.timezone.utc))
+        self._lang = "en"  # of the request being handled (the server handles one at a time)
         self.item_synonyms = dict(item_synonyms or {})
         self.set_lists(lists)
         self.set_vocabulary(vocabulary)
@@ -68,17 +135,35 @@ class Skill:
         for e in self.lists:
             for s in [phonetic.normalize(e.name)] + e.synonyms:
                 self.by_spoken.setdefault(s, e)
-        self.list_matcher = Matcher(list(self.by_spoken), translate=False)
+        self.list_matchers = {"en": Matcher(list(self.by_spoken), translate=False),
+                              "nl": Matcher(list(self.by_spoken), lang="nl")}
 
     def set_vocabulary(self, vocabulary: list[tuple[str, int]]) -> None:
         self.vocabulary = vocabulary
-        self.matcher = Matcher(vocabulary, self.item_synonyms)
+        self.matchers = {"en": Matcher(vocabulary, self.item_synonyms),
+                         "nl": Matcher(vocabulary, self.item_synonyms, lang="nl")}
+
+    @property
+    def matcher(self) -> Matcher:
+        """The vocabulary matcher for the language of the current request."""
+        return self.matchers[self._lang]
+
+    @property
+    def list_matcher(self) -> Matcher:
+        return self.list_matchers[self._lang]
+
+    def _t(self, key: str, **values) -> str:
+        return TEXTS[self._lang][key].format(**values)
+
+    def _help(self, prefix: str = "") -> dict:
+        return self._say(prefix + self._t("help"), end=False, reprompt=self._t("help"))
 
     # ---- entry point
 
     def handle(self, envelope: dict) -> dict:
         request = envelope.get("request") or {}
         kind = request.get("type")
+        self._lang = language(request.get("locale"))
         session = envelope.get("session") or {}
         attrs = session.get("attributes") or {}
         user = (((envelope.get("context") or {}).get("System") or {}).get("user") or {}).get("userId") \
@@ -86,13 +171,13 @@ class Skill:
         self._user = hashlib.sha256(user.encode()).hexdigest()[:10] if user else ""
         if self.allowed_users and user not in self.allowed_users:
             self._log({"intent": kind, "result": "user not allowed"})
-            return self._say("Sorry, this skill is not set up for your account.")
+            return self._say(self._t("not_allowed"))
         if kind == "LaunchRequest":
-            return self._say("Family lists. " + HELP, end=False, reprompt=HELP)
+            return self._help(self._t("launch"))
         if kind == "SessionEndedRequest":
             return {"version": "1.0", "response": {}}
         if kind != "IntentRequest":
-            return self._say("Sorry, I can't do that.")
+            return self._say(self._t("cannot"))
         intent = request.get("intent") or {}
         name = intent.get("name") or ""
         try:
@@ -100,7 +185,7 @@ class Skill:
         except Exception:  # noqa: BLE001 - the family hears a short sorry, the details go to the service log
             log.exception("intent %s failed", name)
             self._log({"intent": name, "result": "error"})
-            return self._say("Sorry, I could not reach the lists right now. Please try again later.")
+            return self._say(self._t("error"))
 
     def _intent(self, name: str, intent: dict, pending: dict | None) -> dict:
         item = _slot(intent, "Item")
@@ -127,12 +212,12 @@ class Skill:
         if name == "ReadList":
             return self.read_list(lst)
         if name in ("ListOnly", "ItemOnly"):
-            return self._say("Sorry, I didn't get that. " + HELP, end=False, reprompt=HELP)
+            return self._help(self._t("not_understood"))
         if name == "AMAZON.HelpIntent":
-            return self._say(HELP, end=False, reprompt=HELP)
+            return self._help()
         if name in ("AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.NavigateHomeIntent"):
-            return self._say("Okay.")
-        return self._say("Sorry, I didn't get that. " + HELP, end=False, reprompt=HELP)
+            return self._say(self._t("bye"))
+        return self._help(self._t("not_understood"))
 
     # ---- the lists
 
@@ -145,7 +230,7 @@ class Skill:
             return self.by_uid[uid], raw
         for text in (name, raw):
             if text:
-                e = self.by_spoken.get(clean(text)) or self.by_spoken.get(phonetic.normalize(text))
+                e = self.by_spoken.get(clean(text, self._lang)) or self.by_spoken.get(phonetic.normalize(text))
                 if e:
                     return e, raw
         m = self.list_matcher.match(raw)
@@ -154,11 +239,11 @@ class Skill:
     def _ask_list(self, intent: str, item: dict | None, why: str = "") -> dict:
         pending = {"intent": intent, "need": "list", "item": {"value": item["value"],
                    "resolutions": item.get("resolutions")} if item else None}
-        return self._say(why + "Which list?", end=False, reprompt="Which list? " + EXAMPLE_LISTS,
+        return self._say(why + self._t("which_list"), end=False, reprompt=self._t("which_list_reprompt"),
                          attrs={"pending": pending})
 
     def _unknown_list(self, intent: str, item: dict | None, raw: str) -> dict:
-        return self._ask_list(intent, item, f"I don't know the list {raw}. ")
+        return self._ask_list(intent, item, self._t("unknown_list", raw=raw))
 
     # ---- intents
 
@@ -169,7 +254,7 @@ class Skill:
         if entry is None:
             return self._ask_list("AddItem", item)
         if not item:
-            return self._say(f"What should I add to {entry.name}?", end=False, reprompt="What should I add?",
+            return self._say(self._t("what_add", list=entry.name), end=False, reprompt=self._t("what_add_reprompt"),
                              attrs={"pending": {"intent": "AddItem", "need": "item", "list": {"value": entry.name,
                                     "resolutions": _er_for(entry)}}})
         raw = item["value"]
@@ -183,20 +268,20 @@ class Skill:
             m = self.matcher.match(raw, boost=in_list)
             chosen, score, method = m.item, m.score, m.method
         unsure = chosen is None
-        title = _capital(clean(raw)) + UNSURE if unsure else chosen
+        title = _capital(clean(raw, self._lang)) + UNSURE if unsure else chosen
         record = {"intent": "AddItem", "list": entry.name, "raw": raw, "item": title, "score": score,
                   "method": method}
         existing = open_by_norm.get(phonetic.normalize(title.removesuffix(UNSURE))) if not unsure \
             else open_by_norm.get(phonetic.normalize(title))
         if existing is not None:
             self._log({**record, "result": "already there"})
-            return self._say(f"{existing.title} is already on {entry.name}.")
+            return self._say(self._t("already", item=existing.title, list=entry.name))
         self.task_lists.add(entry.uid, title)
         self._log({**record, "result": "added"})
         if unsure:
-            return self._say(f"I'm not sure what {clean(raw)} is, so I added it with a question mark to "
-                             f"{entry.name}. Please fix it in the app.", card=f"Added {title} to {entry.name}")
-        return self._say(f"Added {title} to {entry.name}.")
+            return self._say(self._t("unsure", raw=clean(raw, self._lang), item=title, list=entry.name),
+                             card=self._t("unsure_card", item=title, list=entry.name))
+        return self._say(self._t("added", item=title, list=entry.name))
 
     def check_item(self, item: dict | None, lst: dict | None) -> dict:
         entry, list_raw = self.resolve_list(lst)
@@ -209,15 +294,15 @@ class Skill:
                     return self._complete(found[0], found[1], item["value"], 1.0, "exact, list not said")
             return self._ask_list("CheckItem", item)
         if not item:
-            return self._say(f"What should I check off on {entry.name}?", end=False,
-                             reprompt="What should I check off?",
+            return self._say(self._t("what_check", list=entry.name), end=False,
+                             reprompt=self._t("what_check_reprompt"),
                              attrs={"pending": {"intent": "CheckItem", "need": "item", "list": {
                                  "value": entry.name, "resolutions": _er_for(entry)}}})
         raw = item["value"]
         open_tasks = self.task_lists.open_tasks(entry.uid)
         if not open_tasks:
             self._log({"intent": "CheckItem", "list": entry.name, "raw": raw, "result": "list empty"})
-            return self._say(f"{entry.name} is empty.")
+            return self._say(self._t("empty", list=entry.name))
         by_norm = {}
         for t in open_tasks:
             by_norm.setdefault(phonetic.normalize(t.title), t)
@@ -226,7 +311,7 @@ class Skill:
         task = by_norm.get(phonetic.normalize(canonical)) if canonical else None
         score, method = (1.0, "alexa") if task else (0.0, "")
         if task is None:
-            m = Matcher([t.title for t in open_tasks], self._open_synonyms(open_tasks)).match(raw)
+            m = Matcher([t.title for t in open_tasks], self._open_synonyms(open_tasks), lang=self._lang).match(raw)
             if m.item:
                 task, score, method = next(t for t in open_tasks if t.title == m.item), m.score, m.method
             else:
@@ -234,7 +319,7 @@ class Skill:
         if task is None:
             self._log({"intent": "CheckItem", "list": entry.name, "raw": raw, "item": canonical, "score": score,
                        "method": method, "result": "not found"})
-            return self._say(f"I could not find {canonical or clean(raw)} on {entry.name}.")
+            return self._say(self._t("not_found", item=canonical or clean(raw, self._lang), list=entry.name))
         return self._complete(entry, task, raw, score, method)
 
     def _open_synonyms(self, open_tasks) -> dict[str, str]:
@@ -246,7 +331,7 @@ class Skill:
     def _find_everywhere(self, item: dict):
         """(list, task) when the item is open on exactly one list, said exactly (or resolved by Alexa)."""
         _, canonical = _resolved(item)
-        wanted = {phonetic.normalize(x) for x in (canonical, clean(item["value"])) if x}
+        wanted = {phonetic.normalize(x) for x in (canonical, clean(item["value"], self._lang)) if x}
         hits = []
         for e in self.lists:
             for t in self.task_lists.open_tasks(e.uid):
@@ -260,10 +345,10 @@ class Skill:
                   "method": method}
         if task.view.recurring:
             self._log({**record, "result": "recurring, not changed"})
-            return self._say(f"{task.title} repeats. Please check it off in the app.")
+            return self._say(self._t("recurring", item=task.title))
         self.task_lists.complete(entry.uid, task)
         self._log({**record, "result": "completed"})
-        return self._say(f"Checked off {task.title} on {entry.name}.")
+        return self._say(self._t("checked", item=task.title, list=entry.name))
 
     def read_list(self, lst: dict | None) -> dict:
         entry, list_raw = self.resolve_list(lst)
@@ -274,11 +359,11 @@ class Skill:
         titles = [t.title for t in self.task_lists.open_tasks(entry.uid)]
         self._log({"intent": "ReadList", "list": entry.name, "raw": list_raw, "result": f"{len(titles)} open"})
         if not titles:
-            return self._say(f"{entry.name} is empty.")
+            return self._say(self._t("empty", list=entry.name))
         said = titles[:self.read_max]
         more = len(titles) - len(said)
-        text = f"{entry.name} has {len(titles)} item{'s' if len(titles) != 1 else ''}: "
-        text += _join(said) + (f", and {more} more." if more else ".")
+        text = self._t("read_one" if len(titles) == 1 else "read_many", list=entry.name, n=len(titles))
+        text += _join(said, self._t("and")) + (self._t("read_more", more=more) if more else ".")
         return self._say(text, card=f"{entry.name}:\n" + "\n".join(titles))
 
     # ---- helpers
@@ -289,7 +374,7 @@ class Skill:
         if reprompt and not end:
             response["reprompt"] = {"outputSpeech": {"type": "PlainText", "text": reprompt}}
         if card:
-            response["card"] = {"type": "Simple", "title": "Family lists", "content": card}
+            response["card"] = {"type": "Simple", "title": self._t("card_title"), "content": card}
         return {"version": "1.0", "sessionAttributes": attrs or {}, "response": response}
 
     def _log(self, record: dict) -> None:

@@ -27,7 +27,7 @@ def slot(value, er=None, er_id=None, no_match=False):
     return s
 
 
-def intent(name, item=None, lst=None, attrs=None, user="amzn1.ask.account.A"):
+def intent(name, item=None, lst=None, attrs=None, user="amzn1.ask.account.A", locale="en-GB"):
     slots = {}
     if item is not None:
         slots["Item"] = item if isinstance(item, dict) else slot(item, no_match=True)
@@ -38,7 +38,7 @@ def intent(name, item=None, lst=None, attrs=None, user="amzn1.ask.account.A"):
                         "application": {"applicationId": "skill"}, "user": {"userId": user}},
             "context": {"System": {"application": {"applicationId": "skill"}, "user": {"userId": user}}},
             "request": {"type": "IntentRequest", "requestId": "r", "timestamp": "2026-11-29T18:00:00Z",
-                        "locale": "en-GB", "intent": {"name": name, "confirmationStatus": "NONE", "slots": slots}}}
+                        "locale": locale, "intent": {"name": name, "confirmationStatus": "NONE", "slots": slots}}}
 
 
 def speech(response):

@@ -66,27 +66,32 @@ def cmd_make_model(args, settings) -> int:
         lists, vocabulary = refresh(settings, _task_lists(settings))
     out_dir = args.out or settings.path("model")
     os.makedirs(out_dir, exist_ok=True)
-    data = model.interaction_model(lists, vocabulary, settings.item_synonyms, min(settings.max_vocabulary,
-                                                                                  model.MAX_ITEMS))
-    types = {t["name"]: t["values"] for t in data["interactionModel"]["languageModel"]["types"]}
+    problems = 0
     for locale in model.LOCALES:
+        data = model.interaction_model(lists, vocabulary, settings.item_synonyms,
+                                       min(settings.max_vocabulary, model.MAX_ITEMS), locale)
+        lm = data["interactionModel"]["languageModel"]
+        types = {t["name"]: t["values"] for t in lm["types"]}
         path = os.path.join(out_dir, f"{locale}.json")
         with open(path, "w", encoding="utf-8") as f:
             json.dump(data, f, ensure_ascii=False, indent=1)
             f.write("\n")
-        print(f"{path}: {os.path.getsize(path) // 1024} KiB")
-    print(f"invocation name {model.INVOCATION!r}; LIST_NAME {len(types['LIST_NAME'])} values, LIST_ITEM "
-          f"{len(types['LIST_ITEM'])} values, "
-          f"{sum(len(v['name'].get('synonyms', [])) for v in types['LIST_ITEM'])} synonyms")
-    return 0
+        print(f"{path}: {os.path.getsize(path) // 1024} KiB, invocation name {lm['invocationName']!r}; "
+              f"LIST_NAME {len(types['LIST_NAME'])} values, LIST_ITEM {len(types['LIST_ITEM'])} values, "
+              f"{sum(len(v['name'].get('synonyms', [])) for v in types['LIST_ITEM'])} synonyms")
+        for problem in model.check(data, locale):
+            print(f"  warning: {problem}")
+            problems += 1
+    return 1 if problems else 0
 
 
 def cmd_test_utterance(args, settings) -> int:
-    from .skill import Skill
+    from .skill import Skill, language
     lists = config.load_lists(settings.lists_file)
     vocabulary = config.load_vocabulary(settings.vocabulary_file)
     task_lists = _task_lists(settings) if args.live else None
     skill = Skill(lists, vocabulary, task_lists, settings.item_synonyms)
+    skill._lang = language(args.locale)
     entry, _ = skill.resolve_list({"value": args.list})
     print(f"list {args.list!r}: {entry.name if entry else 'NOT FOUND'}"
           + (f" ({entry.uid})" if entry else ""))
@@ -107,7 +112,7 @@ def cmd_test_utterance(args, settings) -> int:
             print(f"     {m.item} is already open on {entry.name}: nothing would be added")
         if open_titles:
             c = Matcher(open_titles, skill._open_synonyms(
-                [t for t in task_lists.tasks(entry.uid) if t.open])).match(args.text)
+                [t for t in task_lists.tasks(entry.uid) if t.open]), lang=skill._lang).match(args.text)
             print(f"check {args.text!r} against the {len(open_titles)} open tasks: "
                   + (repr(c.item) if c.item else "nothing") + f"  score {c.score} ({c.method})")
         else:
@@ -166,13 +171,14 @@ def main(argv=None) -> int:
     s.add_argument("--no-refresh", action="store_true", help="do not refresh lists and vocabulary at start")
     sub.add_parser("refresh-lists", help="read the account's lists and task titles into lists.json and "
                                          "vocabulary.json")
-    m = sub.add_parser("make-model", help="write the interaction model (en-GB, en-US) from the live data")
+    m = sub.add_parser("make-model", help="write the interaction models (en-GB, en-US, nl-NL) from the live data")
     m.add_argument("--offline", action="store_true", help="use lists.json and vocabulary.json as they are")
     m.add_argument("--out", help="directory (default DATA/model)")
     t = sub.add_parser("test-utterance", help="show what a transcription would match")
     t.add_argument("text", help="the raw text as Alexa would hear it")
     t.add_argument("list", help="the spoken list name")
     t.add_argument("--live", action="store_true", help="also read the list (open tasks, duplicates); no changes")
+    t.add_argument("--locale", default="en-GB", help="the request's locale: en-GB, en-US or nl-NL (default en-GB)")
     args = p.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s",
                         stream=sys.stderr)

@@ -105,7 +105,7 @@ def main():
                 r = conn.getresponse()
                 return r.status, r.read()
 
-            def ask(intent, item=None, lst=None, attrs=None, skill=SKILL):
+            def ask(intent, item=None, lst=None, attrs=None, skill=SKILL, locale="en-GB"):
                 slots = {}
                 if item:
                     slots["Item"] = {"name": "Item", "value": item}
@@ -117,7 +117,7 @@ def main():
                                 "application": {"applicationId": skill}, "user": {"userId": "amzn1.ask.account.E"}},
                     "context": {"System": {"application": {"applicationId": skill},
                                            "user": {"userId": "amzn1.ask.account.E"}}},
-                    "request": {"type": "IntentRequest", "requestId": "r", "locale": "en-GB",
+                    "request": {"type": "IntentRequest", "requestId": "r", "locale": locale,
                                 "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
                                 "intent": {"name": intent, "slots": slots}}}).encode()
                 return post(body)
@@ -141,20 +141,29 @@ def main():
             check(r["response"]["outputSpeech"]["text"] in (f"{name} has 2 items: Pindakaas and Hagelslag.",
                                                             f"{name} has 2 items: Hagelslag and Pindakaas."),
                   "read the list: " + r["response"]["outputSpeech"]["text"])
-            status, _ = ask("ReadList", lst=spoken, skill="amzn1.ask.skill.other")
-            check(status == 400, "other skill id: 400")
+            # nl-NL: Dutch answers, Dutch matching
+            r = say("AddItem", "pindakas", spoken, locale="nl-NL")
+            check(r["response"]["outputSpeech"]["text"] == f"Pindakaas stond al op {name}.", "nl: pindakas al erop")
+            r = say("AddItem", "een pak melk", spoken, locale="nl-NL")
+            check(r["response"]["outputSpeech"]["text"] == f"Melk staat op {name}.", "nl: een pak melk -> Melk")
+            r = say("ReadList", lst=spoken, locale="nl-NL")
+            check(r["response"]["outputSpeech"]["text"].startswith(f"Op {name} staan 3 dingen: "),
+                  "nl: lees de lijst voor: " + r["response"]["outputSpeech"]["text"])
+            for locale in ("en-GB", "en-US", "nl-NL"):
+                status, _ = ask("ReadList", lst=spoken, skill="amzn1.ask.skill.other", locale=locale)
+                check(status == 400, f"other skill id ({locale}): 400")
             body = b'{"request": {}}'
             check(post(body, signature=certs.sign(b"x"))[0] == 400, "bad signature: 400")
             check(post(body, cert_url="https://evil.example/echo.api/x.pem")[0] == 400, "bad cert URL: 400")
             fresh = sorted((vtodo.view(i.content).title, vtodo.view(i.content).completed)
                            for i in EtebaseStore(server, user, files.read_private(pw_file).strip()).items(col)
                            if not i.deleted and i.content)
-            check(fresh == [("Hagelslag", False), ("Hagelslag", True), ("Melk", True), ("Pindakaas", False),
-                            ("Pindakaas", True)], f"the server has what the skill said: {fresh}")
+            check(fresh == [("Hagelslag", False), ("Hagelslag", True), ("Melk", False), ("Melk", True),
+                            ("Pindakaas", False), ("Pindakaas", True)], f"the server has what the skill said: {fresh}")
             with open(os.path.join(data, "actions.jsonl")) as f:
                 log_lines = [json.loads(x) for x in f]
-            check(len(log_lines) == 5 and all("time" in x and "intent" in x for x in log_lines),
-                  "5 actions logged (the question is not an action)")
+            check(len(log_lines) == 8 and all("time" in x and "intent" in x for x in log_lines),
+                  "8 actions logged (the question is not an action)")
             log_text = open(os.path.join(data, "actions.jsonl")).read() + open(os.path.join(data, "serve.log")).read()
             check(files.read_private(pw_file).strip() not in log_text and "amzn1.ask.account" not in log_text,
                   "no password or user id in the logs")

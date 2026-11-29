@@ -102,24 +102,35 @@ class ListEntry:
 
 
 # Spoken names of the family's lists, matched against the list name (lower case). The first matching rule wins.
+# English spoken forms (what the en-GB/en-US recognizer writes) and Dutch ones (nl-NL) in one list: lists.json and
+# both language models share them, and a spoken name may lead to one list only.
 SYNONYM_RULES: list[tuple[str, list[str]]] = [
-    (r"\blidl\b", ["lidl", "liddle", "little", "lidl list"]),
+    (r"\blidl\b", ["lidl", "liddle", "little", "lidl list", "de lidl", "lidl lijst", "lidl lijstje"]),
     (r"albert ?heijn|\bah\b|appie", ["appie", "albert heijn", "albert hein", "ah", "a h", "appy", "happy",
-                                     "albert"]),
-    (r"\bmarkt\b|\bmarket\b", ["markt", "market", "the market", "mark"]),
-    (r"\boverig|\bother\b|\brest\b", ["overig", "other", "others", "rest", "the rest", "overich", "over ick"]),
-    (r"\bmenu\b", ["menu", "the menu", "menu list"]),
+                                     "albert", "de appie", "de ah", "de albert heijn", "appie lijst", "ah lijst"]),
+    (r"\bmarkt\b|\bmarket\b", ["markt", "market", "the market", "mark", "de markt", "markt lijst"]),
+    (r"\boverig|\bother\b|\brest\b", ["overig", "other", "others", "rest", "the rest", "overich", "over ick",
+                                       "overige", "de rest", "overig lijst"]),
+    (r"\bmenu\b", ["menu", "the menu", "menu list", "het menu", "menu lijst", "weekmenu"]),
     (r"toe ?doe|to ?do", ["toedoe", "to do", "todo", "to do together", "together", "two do", "to do list",
-                          "shared to do"]),
-    (r"\b3 ?d\b", ["3d print", "three d print", "3d printing", "three d printing", "three d", "printer", "3d"]),
-    (r"packing.*\bdj\b|\bdj\b.*packing", ["packing list dj", "dj packing", "d j packing", "dj",
-                                          "d j packing list", "dj packing list"]),
-    (r"david.*packing|packing.*david", ["david packing", "david's packing", "davids packing", "david packing list",
-                                        "david"]),
+                          "shared to do", "toedoe samen", "samen", "toe doe", "toedoe lijst", "samen toedoe"]),
+    (r"\b3 ?d\b", ["3d print", "three d print", "3d printing", "three d printing", "three d", "printer", "3d",
+                    "drie d print", "3d printen", "drie d printen", "drie d", "de printer"]),
+    (r"(?:packing|inpak).*\bdj\b|\bdj\b.*(?:packing|inpak)",
+     ["packing list dj", "dj packing", "d j packing", "dj", "d j packing list", "dj packing list",
+      "inpaklijst dj", "dj inpaklijst", "inpaklijst van dj", "dj inpakken", "deejay"]),
+    (r"david.*(?:packing|inpak)|(?:packing|inpak).*david",
+     ["david packing", "david's packing", "davids packing", "david packing list", "david",
+      "david inpak", "inpaklijst david", "davids inpaklijst", "david inpaklijst", "inpaklijst van david",
+      "david inpakken"]),
     (r"departure|vertrek", ["departure checklist", "departure", "departure list", "departure check list",
-                            "leaving checklist"]),
-    (r"\bns\b|vertraging|delays", ["ns delays", "n s delays", "train delays", "delays", "ns", "n s"]),
-    (r"boodschappen|grocer", ["groceries", "shopping", "boodschappen", "shopping list"]),
+                            "leaving checklist", "vertrek checklist", "vertrek", "vertreklijst", "vertrek lijst",
+                            "checklist vertrek", "vertrekken"]),
+    (r"\bns\b|vertraging|delays", ["ns delays", "n s delays", "train delays", "delays", "ns", "n s",
+                                    "ns vertraging", "ns vertragingen", "vertraging", "vertragingen",
+                                    "treinvertraging", "en es vertraging"]),
+    (r"boodschappen|grocer", ["groceries", "shopping", "boodschappen", "shopping list", "boodschappenlijst",
+                              "boodschappen lijst"]),
 ]
 
 

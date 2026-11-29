@@ -6,14 +6,15 @@ from stoeck_lists import matching, phonetic
 from stoeck_lists.matching import Matcher
 
 from tests.grocery_data import PAIRS, VOCABULARY
+from tests.grocery_data_nl import PAIRS_NL
 
 MIN_HIT_RATE = 0.90  # of the pairs with an expected item
 MAX_FALSE = 0  # wrong items picked (an unsure "(?)" is fine, a wrong item is not)
 
 
-def run(matcher):
+def run(matcher, pairs=PAIRS):
     hits, wrong, unsure, negatives_ok = [], [], [], 0
-    for raw, want in PAIRS:
+    for raw, want in pairs:
         got = matcher.match(raw).item
         if want is None:
             negatives_ok += got is None
@@ -56,6 +57,62 @@ class MatchingQualityTest(unittest.TestCase):
         for raw, want in [("hug a slack", "Hagelslag"), ("cause", "Kaas"), ("milk", "Melk"), ("brood", "Brood"),
                           ("broad", "Brood"), ("pinda casa", "Pindakaas"), ("appelsap", "Appelsap")]:
             self.assertEqual(m.match(raw).item, want, raw)
+
+
+class DutchMatchingQualityTest(unittest.TestCase):
+    """nl-NL: the recognizer writes Dutch; forms, spelling variants and typos (tests/grocery_data_nl.py)."""
+
+    def test_hit_rate(self):
+        positives = sum(1 for _, w in PAIRS_NL if w is not None)
+        negatives = len(PAIRS_NL) - positives
+        hits, wrong, unsure, neg_ok = run(Matcher(VOCABULARY, lang="nl"), PAIRS_NL)
+        rate = len(hits) / positives
+        print(f"\nmatching (nl-NL): {len(hits)}/{positives} Dutch transcriptions found ({rate:.0%}), "
+              f"{len(unsure)} unsure, {len(wrong)} wrong; {neg_ok}/{negatives} unknown items not matched")
+        if unsure:
+            print("  unsure: " + ", ".join(f"{r!r} (wanted {w})" for r, w in unsure))
+        if wrong:
+            print("  WRONG: " + ", ".join(f"{r!r} -> {g} (wanted {w})" for r, g, w in wrong))
+        self.assertGreaterEqual(rate, MIN_HIT_RATE)
+        self.assertLessEqual(len(wrong), MAX_FALSE)
+
+    def test_english_rules_are_off(self):
+        m = Matcher(VOCABULARY, lang="nl")
+        self.assertIsNone(m.match("cheese").item)  # no English word list
+        self.assertIsNone(m.match("hug a slack").item)  # no English sound key
+        self.assertEqual(Matcher(VOCABULARY).match("hug a slack").item, "Hagelslag")
+        r = m.match("hagelslg")
+        self.assertEqual(r.item, "Hagelslag")
+        self.assertNotIn("sound-en", [h for _, _, h in r.candidates])
+
+    def test_configured_synonyms_still_apply(self):
+        m = Matcher(VOCABULARY, {"hagel": "Hagelslag"}, lang="nl")
+        self.assertEqual((m.match("hagel").item, m.match("hagel").method), ("Hagelslag", "synonym"))
+
+    def test_forms(self):
+        f = matching.dutch_forms
+        for a, b in [("tomaat", "tomaten"), ("appel", "appels"), ("kroket", "kroketten"), ("druif", "druiven"),
+                     ("ui", "uien"), ("broodje", "broodjes"), ("mango", "mangos"), ("citroen", "citroenen"),
+                     ("champignon", "champignons"), ("noot", "noten"), ("kaas", "kazen")]:
+            self.assertEqual(f(a)[0], f(b)[0], (a, b))
+        self.assertNotEqual(f("broodje")[0], f("brood")[0])
+        self.assertEqual(f("broodje")[1], f("brood")[1])
+        self.assertEqual(f("bolletje")[1], f("bol")[1])
+        self.assertNotEqual(f("kaars")[0], f("kaas")[0])
+
+    def test_plural_beats_diminutive(self):
+        # Brood more frequent and on the list, still "broodje" is Broodjes
+        m = Matcher([("Brood", 9), ("Broodjes", 1)], lang="nl")
+        self.assertEqual(m.match("broodje", boost={"Brood"}).item, "Broodjes")
+        self.assertEqual(m.match("broodjes").method, "exact")
+        self.assertEqual(Matcher(["Worst", "Rookworst"], lang="nl").match("worstje").item, "Worst")
+
+    def test_dutch_fillers(self):
+        self.assertEqual(matching.clean("een pak melk", "nl"), "melk")
+        self.assertEqual(matching.clean("nog wat kaas", "nl"), "kaas")
+        self.assertEqual(matching.clean("een", "nl"), "een")
+        self.assertEqual(matching.clean("some milk", "nl"), "some milk")
+        self.assertEqual(Matcher(["Melk"], lang="nl").match("een fles melk").item, "Melk")
 
 
 class MatcherTest(unittest.TestCase):
