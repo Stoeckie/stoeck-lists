@@ -48,12 +48,24 @@ def merge_history(live: list[tuple[str, int]], history: list[tuple[str, int]], l
     return [(names[k], counts[k]) for k in order[:limit]]
 
 
+def list_weights(collections, priority: dict[str, int]) -> dict[str, int]:
+    """uid -> the highest weight whose name part occurs in the collection name."""
+    out = {}
+    for c in collections:
+        name = (getattr(c, "name", "") or "").casefold()
+        hits = [w for part, w in priority.items() if part.casefold() in name]
+        if hits:
+            out[c.uid] = max(hits)
+    return out
+
+
 def refresh(settings: config.Settings, task_lists, out=print) -> tuple[list[config.ListEntry], list[tuple[str, int]]]:
     """Reads the account's lists and their task titles; writes lists.json and vocabulary.json."""
     collections = task_lists.collections()
     lists, notes = config.merge_lists(config.load_lists(settings.lists_file), collections)
     config.save_lists(settings.lists_file, lists)
-    vocabulary = task_lists.vocabulary([c.uid for c in collections], settings.max_vocabulary)
+    vocabulary = task_lists.vocabulary([c.uid for c in collections], settings.max_vocabulary,
+                                       list_weights(collections, settings.priority_lists))
     vocabulary = merge_history(vocabulary, config.load_vocabulary(settings.path(HISTORY_FILE)), settings.max_vocabulary)
     config.save_vocabulary(settings.vocabulary_file, vocabulary)
     for n in notes:

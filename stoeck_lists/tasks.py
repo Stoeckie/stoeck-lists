@@ -134,8 +134,10 @@ class TaskLists:
                 attempt(fresh)
         self._retry(run)
 
-    def vocabulary(self, collections: list[str], limit: int) -> list[tuple[str, int]]:
-        """Unique task titles of [collections] (open and completed), most frequent first."""
+    def vocabulary(self, collections: list[str], limit: int,
+                   weights: dict[str, int] | None = None) -> list[tuple[str, int]]:
+        """Unique task titles of [collections] (open and completed), most frequent first; a task in collection uid
+        counts [weights][uid] times (default 1), so the main lists come first in the model."""
         counts: Counter[str] = Counter()
         spelling: dict[str, Counter[str]] = {}
         for col in collections:
@@ -146,7 +148,7 @@ class TaskLists:
                 norm = phonetic.normalize(title)
                 if not norm:
                     continue
-                counts[norm] += 1
+                counts[norm] += (weights or {}).get(col, 1)
                 spelling.setdefault(norm, Counter())[title] += 1
         ranked = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[:limit]
         # the most used spelling; on a tie the one starting with a capital (as typed in Tasks.org)

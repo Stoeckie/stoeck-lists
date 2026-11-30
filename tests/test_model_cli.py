@@ -239,3 +239,11 @@ class MergeHistoryTest(__import__("unittest").TestCase):
         got = merge_history([("Melk", 2), ("Kaas", 1)], [("melk", 5), ("Hagelslag", 3), ("  ", 9)], 10)
         self.assertEqual(got, [("Melk", 7), ("Hagelslag", 3), ("Kaas", 1)])
         self.assertEqual(merge_history([("a", 1)], [("b", 2)], 1), [("b", 2)])
+
+
+class ListWeightsTest(__import__("unittest").TestCase):
+    def test_weights(self):
+        from types import SimpleNamespace as NS
+        from stoeck_lists.cli import list_weights
+        cols = [NS(uid="a", name="Boodschappen Lidl"), NS(uid="b", name="Boodschappen @Appie"), NS(uid="c", name="Menu")]
+        self.assertEqual(list_weights(cols, {"lidl": 100, "appie": 10}), {"a": 100, "b": 10})

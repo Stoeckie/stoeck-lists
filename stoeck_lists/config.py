@@ -30,6 +30,8 @@ class Settings:
     ca_file: str = ""  # trusted roots for the Alexa certificate chain; empty: the system's
     item_synonyms: dict[str, str] = field(default_factory=dict)  # spoken (as recognized) -> item
     max_vocabulary: int = 9000
+    # list name (part, case-insensitive) -> weight of its task titles in the vocabulary, e.g. {"lidl": 100}
+    priority_lists: dict[str, int] = field(default_factory=dict)
     read_max: int = 20  # ReadList says at most this many items
 
     def path(self, name: str) -> str:
@@ -85,6 +87,8 @@ def load_settings(data_dir: str) -> Settings:
     if unknown:
         raise ConfigError(f"{path}: unknown settings {', '.join(unknown)}")
     s = Settings(data_dir=data_dir, **{k: v for k, v in raw.items() if k in KNOWN})
+    if not isinstance(s.priority_lists, dict) or not all(isinstance(v, int) and v > 0 for v in s.priority_lists.values()):
+        raise ConfigError(f"{path}: priority_lists must map list names to positive whole numbers")
     if not isinstance(s.allowed_users, list) or not isinstance(s.item_synonyms, dict):
         raise ConfigError(f"{path}: allowed_users must be a list and item_synonyms an object")
     return s
