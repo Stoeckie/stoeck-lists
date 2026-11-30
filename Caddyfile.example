@@ -1,4 +1,4 @@
-# In the site block of home.stoeckel.nu (Let's Encrypt certificate by Caddy):
+# In the site block of alexa.example.org (Let's Encrypt certificate by Caddy):
 handle /alexa/* {
 	request_body {
 		max_size 64KB

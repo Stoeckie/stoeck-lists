@@ -12,7 +12,7 @@ def nl(name, item=None, lst=None, attrs=None, **kw):
 
 class DutchSkillTest(unittest.TestCase):
     # the same family, lists and vocabulary as the English tests (Melk, Kaas open on Lidl, Brood done there;
-    # Pindakaas on Albert Heijn; Packing list DJ empty)
+    # Pindakaas on Albert Heijn; Packing list empty)
     setUp = en.SkillTest.setUp
     tearDown = en.SkillTest.tearDown
     put = en.SkillTest.put
@@ -83,8 +83,8 @@ class DutchSkillTest(unittest.TestCase):
             self.assertEqual(entry.name, "Boodschappen Lidl", spoken)
         self.skill._lang = "nl"
         for spoken, want in [("appie", "Boodschappen Albert Heijn"), ("albert heijn", "Boodschappen Albert Heijn"),
-                             ("ah", "Boodschappen Albert Heijn"), ("inpaklijst dj", "Packing list DJ"),
-                             ("de appie", "Boodschappen Albert Heijn"), ("inpaklijst d j", "Packing list DJ")]:
+                             ("ah", "Boodschappen Albert Heijn"), ("inpaklijst", "Packing list"),
+                             ("de appie", "Boodschappen Albert Heijn"), ("de inpaklijst", "Packing list")]:
             entry, _ = self.skill.resolve_list({"value": spoken})
             self.assertEqual(entry.name if entry else None, want, spoken)
 
@@ -111,8 +111,8 @@ class DutchSkillTest(unittest.TestCase):
     def test_not_found_and_empty(self):
         r = self.skill.handle(nl("CheckItem", slot("brood", er="Brood"), "lidl"))
         self.assertEqual(speech(r), "Ik kan Brood niet vinden op Boodschappen Lidl.")
-        r = self.skill.handle(nl("CheckItem", "melk", "dj"))
-        self.assertEqual(speech(r), "Packing list DJ is leeg.")
+        r = self.skill.handle(nl("CheckItem", "melk", "inpaklijst"))
+        self.assertEqual(speech(r), "Packing list is leeg.")
         r = self.skill.handle(nl("CheckItem", lst="lidl"))
         self.assertEqual(speech(r), "Wat moet ik afvinken op Boodschappen Lidl?")
 
@@ -128,16 +128,16 @@ class DutchSkillTest(unittest.TestCase):
         self.assertEqual(speech(r), "Op Boodschappen Lidl staan 2 dingen: Kaas en Melk.")
         r = self.skill.handle(nl("ReadList", lst="albert heijn"))
         self.assertEqual(speech(r), "Op Boodschappen Albert Heijn staat 1 ding: Pindakaas.")
-        r = self.skill.handle(nl("ReadList", lst="dj"))
-        self.assertEqual(speech(r), "Packing list DJ is leeg.")
+        r = self.skill.handle(nl("ReadList", lst="packing"))
+        self.assertEqual(speech(r), "Packing list is leeg.")
         r = self.skill.handle(nl("ReadList"))
         self.assertEqual(speech(r), "Welke lijst?")
 
     def test_read_long_list(self):
         for i in range(25):
             self.put(self.dj, f"Ding {i}")
-        r = self.skill.handle(nl("ReadList", lst="dj"))
-        self.assertTrue(speech(r).startswith("Op Packing list DJ staan 25 dingen: Ding 0, "), speech(r))
+        r = self.skill.handle(nl("ReadList", lst="packing"))
+        self.assertTrue(speech(r).startswith("Op Packing list staan 25 dingen: Ding 0, "), speech(r))
         self.assertTrue(speech(r).endswith(", en nog 5."), speech(r))
 
     def test_builtins_and_launch(self):

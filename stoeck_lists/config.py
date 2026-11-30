@@ -105,7 +105,7 @@ class ListEntry:
     readonly: bool = False
 
 
-# Spoken names of the family's lists, matched against the list name (lower case). The first matching rule wins.
+# Spoken names of common lists, matched against the list name (lower case). The first matching rule wins.
 # English spoken forms (what the en-GB/en-US recognizer writes) and Dutch ones (nl-NL) in one list: lists.json and
 # both language models share them, and a spoken name may lead to one list only.
 SYNONYM_RULES: list[tuple[str, list[str]]] = [
@@ -120,13 +120,8 @@ SYNONYM_RULES: list[tuple[str, list[str]]] = [
                           "shared to do", "toedoe samen", "samen", "toe doe", "toedoe lijst", "samen toedoe"]),
     (r"\b3 ?d\b", ["3d print", "three d print", "3d printing", "three d printing", "three d", "printer", "3d",
                     "drie d print", "3d printen", "drie d printen", "drie d", "de printer"]),
-    (r"(?:packing|inpak).*\bdj\b|\bdj\b.*(?:packing|inpak)",
-     ["packing list dj", "dj packing", "d j packing", "dj", "d j packing list", "dj packing list",
-      "inpaklijst dj", "dj inpaklijst", "inpaklijst van dj", "dj inpakken", "deejay"]),
-    (r"david.*(?:packing|inpak)|(?:packing|inpak).*david",
-     ["david packing", "david's packing", "davids packing", "david packing list", "david",
-      "david inpak", "inpaklijst david", "davids inpaklijst", "david inpaklijst", "inpaklijst van david",
-      "david inpakken"]),
+    (r"packing|inpak", ["packing list", "packing", "the packing list", "inpaklijst", "inpakken", "paklijst",
+                        "de inpaklijst"]),
     (r"departure|vertrek", ["departure checklist", "departure", "departure list", "departure check list",
                             "leaving checklist", "vertrek checklist", "vertrek", "vertreklijst", "vertrek lijst",
                             "checklist vertrek", "vertrekken"]),

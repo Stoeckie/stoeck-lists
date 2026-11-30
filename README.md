@@ -1,7 +1,7 @@
 # stoeck-lists
 
 Backend for a private Alexa custom skill that adds items to, checks items off and reads the family's EteSync task
-lists (the ones Tasks.org shows). One skill (Skill ID `amzn1.ask.skill.76f76fa5-ce12-4b21-982a-cf5319d681a1`), three
+lists (the ones Tasks.org shows). One skill (Skill ID `amzn1.ask.skill.00000000-0000-0000-0000-000000000000`), three
 locales: English (UK) as the primary one, English (US) synced from it, and Dutch (NL) for Echos set to Dutch (or to a
 multilingual mode with Dutch):
 
@@ -78,7 +78,7 @@ result, a short hash of the Amazon user id; no secrets). Unsure items and low sc
 `refresh-lists` reads the lists (collections) the house account can see and writes `data/lists.json`:
 the EteSync uid, the name, and spoken synonyms, generated from the name, in English and Dutch (Lidl; Appie / Albert
 Heijn / AH; markt / market; overig / other / rest; menu; toedoe samen / to do together; 3D print / drie d print /
-three d print; inpaklijst DJ / packing list DJ; David inpak / David packing; vertrek checklist / departure
+three d print; vertrek checklist / departure
 checklist; NS vertraging / NS delays; plus the name itself and the name without "Boodschappen"). Both languages'
 models get all of them. Edit the synonyms
 by hand as you like: `refresh-lists` keeps them for lists it already knows, adds new lists, and drops lists that are
@@ -108,7 +108,7 @@ the values of the last model build; the own matching always uses the current voc
 
 ## Security
 
-The endpoint is public (https://home.stoeckel.nu/alexa/ behind Caddy), so every request is checked as Amazon
+The endpoint is public (https://alexa.example.org/alexa/ behind Caddy), so every request is checked as Amazon
 requires for skills hosted outside Lambda (`stoeck_lists/verify.py`), and rejected with a bare 400 otherwise:
 
 - `SignatureCertChainUrl`: https, host s3.amazonaws.com (any case), port 443 if given, normalized path starting
@@ -139,7 +139,7 @@ requires for skills hosted outside Lambda (`stoeck_lists/verify.py`), and reject
     .venv/bin/stoeck-lists --data data serve                        # 127.0.0.1:8791
 
 `config.json`: `server`, `username`, `password_file`, `skill_id` (the skill's ID from the developer console,
-`amzn1.ask.skill.76f76fa5-ce12-4b21-982a-cf5319d681a1`, as in `config.example.json`; one ID for all locales),
+`amzn1.ask.skill.00000000-0000-0000-0000-000000000000`, as in `config.example.json`; one ID for all locales),
 `allowed_users`, `listen`, `ca_file` (empty: system roots), `item_synonyms` ({"spoken": "Item"}), `max_vocabulary`,
 `read_max` (ReadList says at most this many items, the card in the Alexa app shows all).
 
@@ -164,7 +164,7 @@ The service accepts `/`, `/alexa` and `/alexa/`, so stripping the prefix or not 
 ## Alexa developer console (once)
 
 1. https://developer.amazon.com/alexa/console/ask -> **Create Skill** (already done: Skill ID
-   `amzn1.ask.skill.76f76fa5-ce12-4b21-982a-cf5319d681a1`). Name "Family lists", primary locale **English (UK)**;
+   `amzn1.ask.skill.00000000-0000-0000-0000-000000000000`). Name "Family lists", primary locale **English (UK)**;
    type **Custom**; hosting **Provision your own**; template **Start from Scratch**.
 2. **Build -> Interaction Model -> JSON Editor** (language English (UK)): paste `data/model/en-GB.json`, **Save**,
    **Build skill**.
@@ -173,7 +173,7 @@ The service accepts `/`, `/alexa` and `/alexa/`, so stripping the prefix or not 
    for pasting by hand if you prefer). Then **Add new language -> Dutch (NL)**, Save; in the drop-down choose
    **Dutch (NL)** (it is not part of the sync), JSON Editor: paste `data/model/nl-NL.json`, **Save**,
    **Build skill**. Skill name for Dutch (Distribution -> Skill preview): "Onze lijsten".
-4. **Build -> Endpoint**: **HTTPS**, Default Region `https://home.stoeckel.nu/alexa/` (the same for every region
+4. **Build -> Endpoint**: **HTTPS**, Default Region `https://alexa.example.org/alexa/` (the same for every region
    and locale; leave the other regions empty or set them to the same URL), SSL certificate type:
    **"My development endpoint has a certificate from a trusted certificate authority"** (Caddy's Let's Encrypt
    certificate is one; not the wildcard option, not self-signed). Save. The endpoint applies to all locales.

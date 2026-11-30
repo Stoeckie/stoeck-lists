@@ -103,15 +103,14 @@ class ModelTest(unittest.TestCase):
         for name, wants in {
             "Boodschappen Lidl": ["lidl"], "Boodschappen AH": ["appie", "albert heijn", "ah"], "Markt": ["markt"],
             "Overig": ["overig"], "Menu": ["menu"], "Toedoe samen": ["toedoe samen"], "3D print": ["3d print"],
-            "Inpaklijst DJ": ["inpaklijst dj"], "David inpak": ["david inpak"],
+            "Inpaklijst": ["inpaklijst"],
             "Vertrek checklist": ["vertrek checklist"], "NS vertraging": ["ns vertraging"],
         }.items():
             syns = config.default_synonyms(name)
             for want in wants:
                 self.assertIn(want, syns, name)
         # the English spoken names are still there for lists named in English
-        self.assertIn("packing list dj", config.default_synonyms("Inpaklijst DJ"))
-        self.assertIn("david packing", config.default_synonyms("David inpak"))
+        self.assertIn("packing list", config.default_synonyms("Inpaklijst"))
 
     def test_check_finds_broken_models(self):
         good = model.interaction_model(self.lists, self.vocab, {}, locale="nl-NL")

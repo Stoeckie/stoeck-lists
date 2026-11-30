@@ -50,7 +50,7 @@ class SkillTest(unittest.TestCase):
         self.store = MemoryStore()
         self.lidl = self.store.add_collection("Boodschappen Lidl")
         self.ah = self.store.add_collection("Boodschappen Albert Heijn")
-        self.dj = self.store.add_collection("Packing list DJ")
+        self.dj = self.store.add_collection("Packing list")
         self.ro = self.store.add_collection("Gedeeld alleen lezen", readonly=True)
         self.tmp = tempfile.TemporaryDirectory()
         self.log_file = os.path.join(self.tmp.name, "actions.jsonl")
@@ -144,7 +144,7 @@ class SkillTest(unittest.TestCase):
 
     def test_new_item_goes_to_the_end_of_a_manually_sorted_list(self):
         self.put(self.dj, "Paspoort", extra="X-APPLE-SORT-ORDER:5")
-        self.skill.handle(intent("AddItem", "oplader", "dj packing"))
+        self.skill.handle(intent("AddItem", "oplader", "packing"))
         new = [i for i in self.store.live(self.dj).values() if vtodo.view(i.content).title.startswith("Oplader")]
         self.assertEqual(vtodo.view(new[0].content).sort_order, 6)
         self.assertEqual(new[0].meta["name"], vtodo.view(new[0].content).uid)
@@ -249,8 +249,8 @@ class SkillTest(unittest.TestCase):
     def test_read_list(self):
         r = self.skill.handle(intent("ReadList", lst="lidl"))
         self.assertEqual(speech(r), "Boodschappen Lidl has 2 items: Kaas and Melk.")
-        r = self.skill.handle(intent("ReadList", lst="dj"))
-        self.assertEqual(speech(r), "Packing list DJ is empty.")
+        r = self.skill.handle(intent("ReadList", lst="packing"))
+        self.assertEqual(speech(r), "Packing list is empty.")
         r = self.skill.handle(intent("ReadList"))
         self.assertEqual(speech(r), "Which list?")
 
@@ -258,8 +258,8 @@ class SkillTest(unittest.TestCase):
         for i in range(25):
             self.put(self.dj, f"Ding {i}")
         self.skill.read_max = 20
-        r = self.skill.handle(intent("ReadList", lst="packing list dj"))
-        self.assertTrue(speech(r).startswith("Packing list DJ has 25 items: Ding 0, "), speech(r))
+        r = self.skill.handle(intent("ReadList", lst="packing list"))
+        self.assertTrue(speech(r).startswith("Packing list has 25 items: Ding 0, "), speech(r))
         self.assertTrue(speech(r).endswith(", and 5 more."))
         self.assertEqual(len(r["response"]["card"]["content"].splitlines()), 26)
 
@@ -357,8 +357,8 @@ class ListsConfigTest(unittest.TestCase):
         self.assertIn("other", config.default_synonyms("Boodschappen overig"))
         self.assertIn("to do together", config.default_synonyms("Toedoe samen"))
         self.assertIn("three d print", config.default_synonyms("3D print"))
-        self.assertIn("packing list dj", config.default_synonyms("Packing list DJ"))
-        self.assertIn("david packing", config.default_synonyms("David packing"))
+        self.assertIn("packing list", config.default_synonyms("Packing list"))
+        self.assertIn("packing list", config.default_synonyms("Holiday packing"))
         self.assertIn("departure checklist", config.default_synonyms("Departure checklist"))
         self.assertIn("ns delays", config.default_synonyms("NS delays"))
         self.assertIn("menu", config.default_synonyms("Menu"))
