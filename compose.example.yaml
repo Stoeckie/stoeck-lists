@@ -1,0 +1,21 @@
+# Copy to compose.yaml next to a ./data directory (owned by uid 10001, mode 700) that holds config.json and the
+# password file (mode 600, owned by 10001). Caddy on the same host proxies https://alexa.example.org/alexa/ to
+# 127.0.0.1:8791.
+services:
+  stoeck-lists:
+    build: .
+    image: stoeck-lists:0.1.0
+    restart: unless-stopped
+    read_only: true
+    user: "10001:10001"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    tmpfs: ["/tmp:size=8m,mode=1777"]
+    ports: ["127.0.0.1:8791:8791"]
+    volumes: ["./data:/data"]
+    environment:
+      TZ: Europe/Amsterdam
+    # only if the container cannot resolve the EteSync server by itself:
+    # extra_hosts: ["etesync.example.org:192.0.2.10"]
+    mem_limit: 256m
+    pids_limit: 64

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stoeck-lists"
+version = "0.1.0"
+description = "Alexa custom skill backend for EteSync task lists (Tasks.org), with matching of Dutch items heard by an English recognizer"
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "Stoeckie"}]
+requires-python = ">=3.11"
+dependencies = ["etebase>=0.31", "cryptography>=42"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+]
+
+[project.scripts]
+stoeck-lists = "stoeck_lists.cli:main"
+
+[tool.setuptools]
+packages = ["stoeck_lists"]
