@@ -29,12 +29,32 @@ def connect(settings: config.Settings):
     return login
 
 
+# Titles of tasks done in the past (e.g. the Microsoft To Do history), same format as vocabulary.json; written by
+# hand or by a tool, never by refresh-lists. They help recognition and the model, but are not on any list.
+HISTORY_FILE = "vocabulary_history.json"
+
+
+def merge_history(live: list[tuple[str, int]], history: list[tuple[str, int]], limit: int) -> list[tuple[str, int]]:
+    """[live] plus [history]: counts added per title (case-insensitive, live spelling wins), most frequent first."""
+    counts: dict[str, int] = {}
+    names: dict[str, str] = {}
+    for name, count in live + history:
+        key = " ".join(name.split()).casefold()
+        if not key:
+            continue
+        names.setdefault(key, " ".join(name.split()))
+        counts[key] = counts.get(key, 0) + count
+    order = sorted(counts, key=lambda k: -counts[k])
+    return [(names[k], counts[k]) for k in order[:limit]]
+
+
 def refresh(settings: config.Settings, task_lists, out=print) -> tuple[list[config.ListEntry], list[tuple[str, int]]]:
     """Reads the account's lists and their task titles; writes lists.json and vocabulary.json."""
     collections = task_lists.collections()
     lists, notes = config.merge_lists(config.load_lists(settings.lists_file), collections)
     config.save_lists(settings.lists_file, lists)
     vocabulary = task_lists.vocabulary([c.uid for c in collections], settings.max_vocabulary)
+    vocabulary = merge_history(vocabulary, config.load_vocabulary(settings.path(HISTORY_FILE)), settings.max_vocabulary)
     config.save_vocabulary(settings.vocabulary_file, vocabulary)
     for n in notes:
         out("  " + n)

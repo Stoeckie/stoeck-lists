@@ -231,3 +231,11 @@ class CliTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class MergeHistoryTest(__import__("unittest").TestCase):
+    def test_merge(self):
+        from stoeck_lists.cli import merge_history
+        got = merge_history([("Melk", 2), ("Kaas", 1)], [("melk", 5), ("Hagelslag", 3), ("  ", 9)], 10)
+        self.assertEqual(got, [("Melk", 7), ("Hagelslag", 3), ("Kaas", 1)])
+        self.assertEqual(merge_history([("a", 1)], [("b", 2)], 1), [("b", 2)])
