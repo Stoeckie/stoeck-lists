@@ -192,11 +192,48 @@ class SkillTest(unittest.TestCase):
         entry = self.log_lines()[-1]
         self.assertEqual((entry["intent"], entry["item"], entry["result"]), ("CheckItem", "Melk", "completed"))
 
+    def test_check_off_unknown_on_list_offers_to_add(self):
+        # Alexa heard "check off" where "add" was meant: offer to add a known item, yes adds, no does not
+        r = self.skill.handle(intent("CheckItem", slot("brood", er="Brood"), "lidl"))
+        self.assertEqual(speech(r), "Brood is not on Boodschappen Lidl. Shall I add it?")
+        self.assertFalse(r["response"]["shouldEndSession"])
+        attrs = r["sessionAttributes"]
+        self.assertEqual(attrs["pending"]["intent"], "OfferAdd")
+        r = self.skill.handle(intent("AMAZON.YesIntent", attrs=attrs))
+        self.assertEqual(speech(r), "Added Brood to Boodschappen Lidl.")
+        self.assertIn("Brood", self.titles(self.lidl))
+        r = self.skill.handle(intent("CheckItem", slot("brood", er="Brood"), "appie"))
+        attrs = r["sessionAttributes"]
+        r = self.skill.handle(intent("AMAZON.NoIntent", attrs=attrs))
+        self.assertEqual(speech(r), "Okay, I did not add it.")
+        self.assertNotIn("Brood", self.titles(self.ah))
+        results = [e["result"] for e in self.log_lines() if e["intent"] == "OfferAdd"]
+        self.assertEqual(results, ["yes", "no"])
+
+    def test_request_log_kept_three_days(self):
+        import glob, os, datetime as dt
+        folder = os.path.dirname(self.skill.log_file)
+        for d in ("2026-11-20", "2026-11-27", "2026-11-28"):
+            open(os.path.join(folder, f"requests-{d}.jsonl"), "w").close()
+        self.skill._now = lambda: dt.datetime(2026, 11, 29, 18, 0, tzinfo=dt.timezone.utc)
+        self.skill.handle(intent("AddItem", slot("hug a slack", no_match=True), "lidl"))
+        names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(folder, "requests-*.jsonl")))
+        self.assertEqual(names, ["requests-2026-11-27.jsonl", "requests-2026-11-28.jsonl", "requests-2026-11-29.jsonl"])
+        rec = json.loads(open(os.path.join(folder, "requests-2026-11-29.jsonl")).read().splitlines()[-1])
+        self.assertEqual((rec["type"], rec["intent"], rec["slots"]["Item"]["value"], rec["locale"]),
+                         ("IntentRequest", "AddItem", "hug a slack", "en-GB"))
+        self.assertTrue(rec["said"].startswith("Added Hagelslag"))
+        self.assertNotIn("amzn1", json.dumps(rec))
+
+    def test_yes_without_a_question(self):
+        r = self.skill.handle(intent("AMAZON.YesIntent"))
+        self.assertTrue(speech(r).startswith("Sorry, I didn't get that."))
+
     def test_check_off_matches_only_open_tasks_of_that_list(self):
         r = self.skill.handle(intent("CheckItem", slot("brood", er="Brood"), "lidl"))  # completed already
-        self.assertEqual(speech(r), "I could not find Brood on Boodschappen Lidl.")
+        self.assertEqual(speech(r), "Brood is not on Boodschappen Lidl. Shall I add it?")
         r = self.skill.handle(intent("CheckItem", "pinda casa", "lidl"))  # open, but on the other list
-        self.assertEqual(speech(r), "I could not find pinda casa on Boodschappen Lidl.")
+        self.assertEqual(speech(r), "Pindakaas is not on Boodschappen Lidl. Shall I add it?")
         r = self.skill.handle(intent("CheckItem", "pinda casa", "appie"))
         self.assertEqual(speech(r), "Checked off Pindakaas on Boodschappen Albert Heijn.")
 

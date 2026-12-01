@@ -89,7 +89,7 @@ SLOTS = {"AddItem": ["Item", "List"], "CheckItem": ["Item", "List"], "ReadList":
          "ItemOnly": ["Item"]}
 SLOT_TYPES = {"Item": "LIST_ITEM", "List": "LIST_NAME"}
 BUILT_IN = ["AMAZON.CancelIntent", "AMAZON.HelpIntent", "AMAZON.StopIntent", "AMAZON.NavigateHomeIntent",
-            "AMAZON.FallbackIntent"]
+            "AMAZON.FallbackIntent", "AMAZON.YesIntent", "AMAZON.NoIntent"]
 
 
 def _spoken(text: str) -> str:

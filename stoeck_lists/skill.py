@@ -5,6 +5,8 @@ from __future__ import annotations
 import datetime as dt
 import hashlib
 import json
+import re
+import os
 import logging
 
 from . import files, phonetic
@@ -38,6 +40,9 @@ TEXTS = {
         "what_check_reprompt": "What should I check off?",
         "empty": "{list} is empty.",
         "not_found": "I could not find {item} on {list}.",
+        "offer_add": "{item} is not on {list}. Shall I add it?",
+        "offer_add_reprompt": "Shall I add {item} to {list}? Say yes or no.",
+        "not_added": "Okay, I did not add it.",
         "recurring": "{item} repeats. Please check it off in the app.",
         "checked": "Checked off {item} on {list}.",
         "read_one": "{list} has 1 item: ",
@@ -68,6 +73,9 @@ TEXTS = {
         "what_check_reprompt": "Wat moet ik afvinken?",
         "empty": "{list} is leeg.",
         "not_found": "Ik kan {item} niet vinden op {list}.",
+        "offer_add": "{item} staat niet op {list}. Zal ik het erop zetten?",
+        "offer_add_reprompt": "Zal ik {item} op {list} zetten? Zeg ja of nee.",
+        "not_added": "Oké, ik heb het er niet op gezet.",
         "recurring": "{item} herhaalt zich. Vink het af in de app.",
         "checked": "{item} is afgevinkt op {list}.",
         "read_one": "Op {list} staat 1 ding: ",
@@ -117,9 +125,13 @@ def _capital(text: str) -> str:
 class Skill:
     def __init__(self, lists: list[ListEntry], vocabulary: list[tuple[str, int]], task_lists,
                  item_synonyms: dict[str, str] | None = None, log_file: str | None = None,
-                 allowed_users: list[str] | None = None, read_max: int = 20, now=None):
+                 allowed_users: list[str] | None = None, read_max: int = 20, now=None,
+                 request_log_days: int = 3):
         self.task_lists = task_lists
         self.log_file = log_file
+        # every request and the answer, one file per day (requests-YYYY-MM-DD.jsonl next to the action log),
+        # files older than request_log_days are deleted; 0 = off
+        self.request_log_days = request_log_days
         self.allowed_users = set(allowed_users or [])
         self.read_max = read_max
         self._now = now or (lambda: dt.datetime.now(dt.timezone.utc))
@@ -161,6 +173,52 @@ class Skill:
     # ---- entry point
 
     def handle(self, envelope: dict) -> dict:
+        response = self._handle(envelope)
+        try:
+            self._log_request(envelope, response)
+        except Exception:  # noqa: BLE001 - logging never breaks an answer
+            log.exception("cannot write the request log")
+        return response
+
+    def _log_request(self, envelope: dict, response: dict) -> None:
+        if not self.log_file or self.request_log_days <= 0:
+            return
+        request = envelope.get("request") or {}
+        session = envelope.get("session") or {}
+        intent = request.get("intent") or {}
+        slots = {}
+        for name, sl in (intent.get("slots") or {}).items():
+            if not sl.get("value"):
+                continue
+            entry = {"value": sl.get("value")}
+            for auth in ((sl.get("resolutions") or {}).get("resolutionsPerAuthority") or [])[:1]:
+                entry["er"] = (auth.get("status") or {}).get("code")
+                values = auth.get("values") or []
+                if values:
+                    entry["er_value"] = ((values[0].get("value") or {}).get("name"))
+            slots[name] = entry
+        out = (response or {}).get("response") or {}
+        record = {"time": self._now().astimezone(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
+                  "locale": request.get("locale"), "type": request.get("type"), "intent": intent.get("name"),
+                  "slots": slots or None, "new_session": session.get("new"),
+                  "pending": ((session.get("attributes") or {}).get("pending") or {}).get("intent"),
+                  "said": (out.get("outputSpeech") or {}).get("text"), "end": out.get("shouldEndSession"),
+                  "user": getattr(self, "_user", "")}
+        if request.get("type") == "SessionEndedRequest":
+            record["reason"] = request.get("reason")
+            record["error"] = (request.get("error") or {}).get("message")
+        record = {k: v for k, v in record.items() if v is not None}
+        folder = os.path.dirname(os.path.abspath(self.log_file))
+        today = self._now().astimezone(dt.timezone.utc).date()
+        files.append_private(os.path.join(folder, f"requests-{today.isoformat()}.jsonl"),
+                             json.dumps(record, ensure_ascii=False))
+        oldest = today - dt.timedelta(days=self.request_log_days - 1)
+        for name in os.listdir(folder):
+            m = re.fullmatch(r"requests-(\d{4}-\d{2}-\d{2})\.jsonl", name)
+            if m and dt.date.fromisoformat(m.group(1)) < oldest:
+                os.remove(os.path.join(folder, name))
+
+    def _handle(self, envelope: dict) -> dict:
         request = envelope.get("request") or {}
         kind = request.get("type")
         self._lang = language(request.get("locale"))
@@ -190,6 +248,18 @@ class Skill:
     def _intent(self, name: str, intent: dict, pending: dict | None) -> dict:
         item = _slot(intent, "Item")
         lst = _slot(intent, "List")
+        if pending and pending.get("intent") == "OfferAdd":
+            if name == "AMAZON.YesIntent":
+                self._log({"intent": "OfferAdd", "list": (pending.get("list") or {}).get("value"),
+                           "raw": (pending.get("item") or {}).get("value"), "result": "yes"})
+                return self.add_item(pending.get("item"), pending.get("list"))
+            if name in ("AMAZON.NoIntent", "AMAZON.StopIntent", "AMAZON.CancelIntent"):
+                self._log({"intent": "OfferAdd", "list": (pending.get("list") or {}).get("value"),
+                           "raw": (pending.get("item") or {}).get("value"), "result": "no"})
+                return self._say(self._t("not_added"))
+            pending = None  # something else was said: handle it as a new request
+        if name in ("AMAZON.YesIntent", "AMAZON.NoIntent"):
+            return self._help(self._t("not_understood"))
         if pending and name in ("ListOnly", "ItemOnly", pending.get("intent")):
             # the answer to "Which list?" / "What should I add?": whichever intent Alexa picked for it
             answer_only = name in ("ListOnly", "ItemOnly")
@@ -317,9 +387,17 @@ class Skill:
             else:
                 score, method = m.score, m.method
         if task is None:
-            self._log({"intent": "CheckItem", "list": entry.name, "raw": raw, "item": canonical, "score": score,
-                       "method": method, "result": "not found"})
-            return self._say(self._t("not_found", item=canonical or clean(raw, self._lang), list=entry.name))
+            known = canonical or self.matcher.match(raw).item
+            self._log({"intent": "CheckItem", "list": entry.name, "raw": raw, "item": known, "score": score,
+                       "method": method, "result": "not found, offered to add" if known else "not found"})
+            if known:
+                # Alexa may hear "add" as "check off": offer to add a known item that is not on the list
+                pending = {"intent": "OfferAdd", "item": {"value": raw, "resolutions": item.get("resolutions")},
+                           "list": {"value": entry.name, "resolutions": _er_for(entry)}}
+                return self._say(self._t("offer_add", item=known, list=entry.name), end=False,
+                                 reprompt=self._t("offer_add_reprompt", item=known, list=entry.name),
+                                 attrs={"pending": pending})
+            return self._say(self._t("not_found", item=clean(raw, self._lang), list=entry.name))
         return self._complete(entry, task, raw, score, method)
 
     def _open_synonyms(self, open_tasks) -> dict[str, str]:

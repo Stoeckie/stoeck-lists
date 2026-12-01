@@ -110,7 +110,7 @@ class DutchSkillTest(unittest.TestCase):
 
     def test_not_found_and_empty(self):
         r = self.skill.handle(nl("CheckItem", slot("brood", er="Brood"), "lidl"))
-        self.assertEqual(speech(r), "Ik kan Brood niet vinden op Boodschappen Lidl.")
+        self.assertEqual(speech(r), "Brood staat niet op Boodschappen Lidl. Zal ik het erop zetten?")
         r = self.skill.handle(nl("CheckItem", "melk", "inpaklijst"))
         self.assertEqual(speech(r), "Packing list is leeg.")
         r = self.skill.handle(nl("CheckItem", lst="lidl"))
