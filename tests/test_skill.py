@@ -215,6 +215,7 @@ class SkillTest(unittest.TestCase):
         folder = os.path.dirname(self.skill.log_file)
         for d in ("2026-11-20", "2026-11-27", "2026-11-28"):
             open(os.path.join(folder, f"requests-{d}.jsonl"), "w").close()
+        self.skill.request_log_days = 3
         self.skill._now = lambda: dt.datetime(2026, 11, 29, 18, 0, tzinfo=dt.timezone.utc)
         self.skill.handle(intent("AddItem", slot("hug a slack", no_match=True), "lidl"))
         names = sorted(os.path.basename(f) for f in glob.glob(os.path.join(folder, "requests-*.jsonl")))

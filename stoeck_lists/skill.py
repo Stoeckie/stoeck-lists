@@ -126,7 +126,7 @@ class Skill:
     def __init__(self, lists: list[ListEntry], vocabulary: list[tuple[str, int]], task_lists,
                  item_synonyms: dict[str, str] | None = None, log_file: str | None = None,
                  allowed_users: list[str] | None = None, read_max: int = 20, now=None,
-                 request_log_days: int = 3):
+                 request_log_days: int = 7):
         self.task_lists = task_lists
         self.log_file = log_file
         # every request and the answer, one file per day (requests-YYYY-MM-DD.jsonl next to the action log),
