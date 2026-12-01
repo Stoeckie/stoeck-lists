@@ -212,7 +212,8 @@ class SkillTest(unittest.TestCase):
 
     def test_request_log_kept_three_days(self):
         import glob, os, datetime as dt
-        folder = os.path.dirname(self.skill.log_file)
+        folder = os.path.join(os.path.dirname(self.skill.log_file), "requests")
+        os.makedirs(folder, exist_ok=True)
         for d in ("2026-11-20", "2026-11-27", "2026-11-28"):
             open(os.path.join(folder, f"requests-{d}.jsonl"), "w").close()
         self.skill.request_log_days = 3

@@ -129,7 +129,8 @@ class Skill:
                  request_log_days: int = 7):
         self.task_lists = task_lists
         self.log_file = log_file
-        # every request and the answer, one file per day (requests-YYYY-MM-DD.jsonl next to the action log),
+        # every request and the answer, one file per day (requests/requests-YYYY-MM-DD.jsonl next to the action log;
+        # the folder holds nothing else, so a read-only file server can hand it to the home server),
         # files older than request_log_days are deleted; 0 = off
         self.request_log_days = request_log_days
         self.allowed_users = set(allowed_users or [])
@@ -208,7 +209,8 @@ class Skill:
             record["reason"] = request.get("reason")
             record["error"] = (request.get("error") or {}).get("message")
         record = {k: v for k, v in record.items() if v is not None}
-        folder = os.path.dirname(os.path.abspath(self.log_file))
+        folder = os.path.join(os.path.dirname(os.path.abspath(self.log_file)), "requests")
+        os.makedirs(folder, mode=0o700, exist_ok=True)
         today = self._now().astimezone(dt.timezone.utc).date()
         files.append_private(os.path.join(folder, f"requests-{today.isoformat()}.jsonl"),
                              json.dumps(record, ensure_ascii=False))
