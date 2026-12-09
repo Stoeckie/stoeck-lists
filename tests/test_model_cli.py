@@ -25,7 +25,7 @@ class ModelTest(unittest.TestCase):
     def test_model(self):
         m = model.interaction_model(self.lists, self.vocab, {"hug a slack": "Hagelslag", "x": "Not there"})
         lm = m["interactionModel"]["languageModel"]
-        self.assertEqual(lm["invocationName"], "family lists")
+        self.assertEqual(lm["invocationName"], "home task")
         intents = {i["name"]: i for i in lm["intents"]}
         for name in ("AddItem", "CheckItem", "ReadList", "ListOnly", "ItemOnly", "AMAZON.HelpIntent",
                      "AMAZON.StopIntent", "AMAZON.CancelIntent", "AMAZON.FallbackIntent",
@@ -182,7 +182,7 @@ class CliTest(unittest.TestCase):
                          [("Melk", 2), ("Hagelslag", 1), ("Pindakaas", 1)])
         code, out = self.run_cli("make-model")
         self.assertEqual(code, 0, out)
-        for locale, invocation in (("en-GB", "family lists"), ("en-US", "family lists"), ("nl-NL", "onze lijsten")):
+        for locale, invocation in (("en-GB", "home task"), ("en-US", "home task"), ("nl-NL", "onze lijsten")):
             with open(os.path.join(self.data, "model", f"{locale}.json")) as f:
                 m = json.load(f)
             self.assertEqual(m["interactionModel"]["languageModel"]["invocationName"], invocation)

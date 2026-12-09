@@ -5,9 +5,9 @@ lists (the ones Tasks.org shows). One skill (Skill ID `amzn1.ask.skill.00000000-
 locales: English (UK) as the primary one, English (US) synced from it, and Dutch (NL) for Echos set to Dutch (or to a
 multilingual mode with Dutch):
 
-    Alexa, ask family lists to add hagelslag to Lidl        -> "Added Hagelslag to Boodschappen Lidl."
-    Alexa, ask family lists to check off melk on Appie      -> "Checked off Melk on Boodschappen Albert Heijn."
-    Alexa, ask family lists what is on Lidl                 -> "Boodschappen Lidl has 3 items: Melk, Kaas and Brood."
+    Alexa, ask home task to add hagelslag to Lidl        -> "Added Hagelslag to Boodschappen Lidl."
+    Alexa, ask home task to check off melk on Appie      -> "Checked off Melk on Boodschappen Albert Heijn."
+    Alexa, ask home task what is on Lidl                 -> "Boodschappen Lidl has 3 items: Melk, Kaas and Brood."
 
     Alexa, vraag onze lijsten om hagelslag op Lidl te zetten -> "Hagelslag staat op Boodschappen Lidl."
     Alexa, vraag onze lijsten om melk af te vinken op Appie  -> "Melk is afgevinkt op Boodschappen Albert Heijn."
@@ -179,7 +179,7 @@ The service accepts `/`, `/alexa` and `/alexa/`, so stripping the prefix or not 
    certificate is one; not the wildcard option, not self-signed). Save. The endpoint applies to all locales.
 5. Put the **Skill ID** in `skill_id` in `data/config.json` and restart the service. All locales send the same
    application id, and every request is verified the same way.
-6. **Test** tab: set "Skill testing is enabled in" to **Development**. Try "ask family lists what is on Lidl" with
+6. **Test** tab: set "Skill testing is enabled in" to **Development**. Try "ask home task what is on Lidl" with
    English (UK) and "vraag onze lijsten wat er op Lidl staat" with Dutch (NL) selected.
    The skill is now usable on every Echo of the Amazon account (and its household profiles) without publishing.
    Account linking is not needed; leave it off. Leave the skill in development: do not submit it for certification.

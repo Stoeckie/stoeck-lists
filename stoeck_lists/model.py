@@ -13,7 +13,7 @@ from . import phonetic
 from .config import ListEntry
 from .matching import ENGLISH_DUTCH, UNSURE
 
-INVOCATION = "family lists"
+INVOCATION = "home task"  # chosen 9-12-2026: singular; "family lists" was misheard as "family list"
 # Alexa allows one-word invocation names only for a brand the developer owns (and compounds only in German skills),
 # so not "gezinslijsten"; two words, no article or preposition.
 INVOCATION_NL = "onze lijsten"
