@@ -153,7 +153,8 @@ class DutchSkillTest(unittest.TestCase):
         launch["request"] = {"type": "LaunchRequest", "requestId": "r", "timestamp": "2026-11-29T18:00:00Z",
                              "locale": "nl-NL"}
         r = self.skill.handle(launch)
-        self.assertTrue(speech(r).startswith("Onze lijsten. Je kunt zeggen"))
+        self.assertEqual(speech(r), "Wat wil je doen?")
+        self.assertIn("Je kunt zeggen", r["response"]["reprompt"]["outputSpeech"]["ssml"] if "ssml" in r["response"]["reprompt"]["outputSpeech"] else r["response"]["reprompt"]["outputSpeech"]["text"])
         self.assertFalse(r["response"]["shouldEndSession"])
 
     def test_not_allowed_and_error(self):

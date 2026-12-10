@@ -20,7 +20,7 @@ TEXTS = {
     "en": {
         "help": "You can say: add hagelslag to Lidl, check off melk on Appie, or: what is on Lidl. "
                 "What would you like to do?",
-        "launch": "Family lists. ",
+        "launch": "How can I help?",
         "not_allowed": "Sorry, this skill is not set up for your account.",
         "cannot": "Sorry, I can't do that.",
         "error": "Sorry, I could not reach the lists right now. Please try again later.",
@@ -54,7 +54,7 @@ TEXTS = {
     "nl": {
         "help": "Je kunt zeggen: zet hagelslag op Lidl, vink melk af op Appie, of: wat staat er op Lidl. "
                 "Wat wil je doen?",
-        "launch": "Onze lijsten. ",
+        "launch": "Wat wil je doen?",
         "not_allowed": "Sorry, deze skill is niet ingesteld voor jouw account.",
         "cannot": "Sorry, dat kan ik niet.",
         "error": "Sorry, ik kan de lijsten nu niet bereiken. Probeer het later nog eens.",
@@ -233,7 +233,8 @@ class Skill:
             self._log({"intent": kind, "result": "user not allowed"})
             return self._say(self._t("not_allowed"))
         if kind == "LaunchRequest":
-            return self._help(self._t("launch"))
+            # short question; the list of commands only when nothing is said (reprompt) or on "help"
+            return self._say(self._t("launch"), end=False, reprompt=self._t("help"))
         if kind == "SessionEndedRequest":
             return {"version": "1.0", "response": {}}
         if kind != "IntentRequest":

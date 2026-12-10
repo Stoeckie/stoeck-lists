@@ -313,6 +313,7 @@ class SkillTest(unittest.TestCase):
         launch = intent("x")
         launch["request"] = {"type": "LaunchRequest", "requestId": "r", "timestamp": "2026-11-29T18:00:00Z"}
         self.assertFalse(self.skill.handle(launch)["response"]["shouldEndSession"])
+        self.assertEqual(speech(self.skill.handle(launch)), "How can I help?")  # no list of commands on open
         ended = intent("x")
         ended["request"] = {"type": "SessionEndedRequest", "reason": "USER_INITIATED"}
         self.assertEqual(self.skill.handle(ended), {"version": "1.0", "response": {}})
